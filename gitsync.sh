@@ -1,4 +1,4 @@
 git add .
-git commit -m "Kurze Beschreibung der Änderungen"
+git commit -m "WIJO Upload"
 git push
 
