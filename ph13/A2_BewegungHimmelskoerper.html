@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kepler-Simulation - Ellipsenbahn</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #1a1a2e;
+            color: #eee;
+        }
+        h1 {
+            text-align: center;
+            color: #4da8da;
+        }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .canvas-container {
+            flex: 1;
+            min-width: 500px;
+        }
+        canvas {
+            background-color: #0f0f1a;
+            border: 2px solid #4da8da;
+            border-radius: 8px;
+            display: block;
+            margin: 0 auto;
+        }
+        .controls {
+            flex: 1;
+            min-width: 300px;
+            background-color: #16213e;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .control-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #4da8da;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .info-box {
+            background-color: #0f0f1a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .info-item {
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .info-value {
+            color: #4da8da;
+            font-weight: bold;
+        }
+        .energy-bar {
+            width: 100%;
+            height: 30px;
+            background-color: #333;
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+        }
+        .energy-potential {
+            background-color: #e74c3c;
+            height: 100%;
+            transition: width 0.1s;
+        }
+        .energy-kinetic {
+            background-color: #2ecc71;
+            height: 100%;
+            transition: width 0.1s;
+        }
+        .legend {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 12px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+        button {
+            background-color: #4da8da;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #3d8bc0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🪐 Kepler-Simulation - Ellipsenbahn</h1>
+    
+    <div class="container">
+        <div class="canvas-container">
+            <canvas id="simulationCanvas" width="600" height="600"></canvas>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="eccentricity">Numerische Exzentrizität (ε): <span id="eccValue" class="info-value">0.5</span></label>
+                <input type="range" id="eccentricity" min="0" max="0.9" step="0.01" value="0.5">
+            </div>
+            
+            <div class="control-group">
+                <label for="speed">Geschwindigkeitsfaktor: <span id="speedValue" class="info-value">1.0</span></label>
+                <input type="range" id="speed" min="0.1" max="3" step="0.1" value="1.0">
+            </div>
+            
+            <button id="toggleBtn">Pause</button>
+            
+            <div class="info-box">
+                <h3>📊 Aktuelle Werte</h3>
+                <div class="info-item">
+                    Geschwindigkeit: <span id="velocityValue" class="info-value">0</span>% der Perihelgeschwindigkeit
+                </div>
+                <div class="info-item">
+                    Abstand: <span id="distanceValue" class="info-value">0</span>% des Aphelabstands
+                </div>
+            </div>
+            
+            <div class="info-box">
+                <h3>⚡ Energieverteilung</h3>
+                <div class="energy-bar">
+                    <div id="potentialBar" class="energy-potential" style="width: 50%"></div>
+                    <div id="kineticBar" class="energy-kinetic" style="width: 50%"></div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #e74c3c;"></div>
+                        <span>|Pot. Energie|: <span id="potentialValue">50</span>%</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #2ecc71;"></div>
+                        <span>Kin. Energie: <span id="kineticValue">50</span>%</span>
+                    </div>
+                </div>
+                <div class="info-item" style="margin-top: 10px; font-size: 12px; color: #888;">
+                    Hinweis: |E_pot| = E_kin + |E_ges| (E_ges konstant)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Simulation state
+        let isRunning = true;
+        let meanAnomaly = 0;
+        let eccentricity = 0.5;
+        let speedFactor = 1.0;
+        
+        // Orbital parameters
+        const a = 200; // Semi-major axis (pixels)
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        // Physics constants (normalized)
+        const GM = 1; // Gravitational parameter
+        
+        // DOM elements
+        const eccSlider = document.getElementById('eccentricity');
+        const speedSlider = document.getElementById('speed');
+        const eccValue = document.getElementById('eccValue');
+        const speedValue = document.getElementById('speedValue');
+        const velocityValue = document.getElementById('velocityValue');
+        const distanceValue = document.getElementById('distanceValue');
+        const potentialBar = document.getElementById('potentialBar');
+        const kineticBar = document.getElementById('kineticBar');
+        const potentialValue = document.getElementById('potentialValue');
+        const kineticValue = document.getElementById('kineticValue');
+        const toggleBtn = document.getElementById('toggleBtn');
+        
+        // Event listeners
+        eccSlider.addEventListener('input', (e) => {
+            eccentricity = parseFloat(e.target.value);
+            eccValue.textContent = eccentricity.toFixed(2);
+            meanAnomaly = 0; // Reset position
+        });
+        
+        speedSlider.addEventListener('input', (e) => {
+            speedFactor = parseFloat(e.target.value);
+            speedValue.textContent = speedFactor.toFixed(1);
+        });
+        
+        toggleBtn.addEventListener('click', () => {
+            isRunning = !isRunning;
+            toggleBtn.textContent = isRunning ? 'Pause' : 'Start';
+        });
+        
+        // Calculate orbital position using Kepler's equation
+        function getOrbitalPosition(meanAnomaly, ecc) {
+            // Solve Kepler's equation: M = E - e*sin(E)
+            let E = meanAnomaly;
+            for (let i = 0; i < 10; i++) {
+                E = meanAnomaly + ecc * Math.sin(E);
+            }
+            
+            // Calculate true anomaly
+            const trueAnomaly = 2 * Math.atan2(
+                Math.sqrt(1 + ecc) * Math.sin(E / 2),
+                Math.sqrt(1 - ecc) * Math.cos(E / 2)
+            );
+            
+            // Calculate distance from focus
+            const r = a * (1 - ecc * Math.cos(E));
+            
+            // Calculate position
+            const x = r * Math.cos(trueAnomaly);
+            const y = r * Math.sin(trueAnomaly);
+            
+            return { x, y, r, trueAnomaly, E };
+        }
+        
+        // Calculate velocity at given position
+        function getVelocity(r, ecc) {
+            // Vis-viva equation: v² = GM(2/r - 1/a)
+            const vSquared = GM * (2 / r - 1 / a);
+            const v = Math.sqrt(Math.max(0, vSquared));
+            
+            // Perihelion velocity for normalization
+            const rPerihel = a * (1 - ecc);
+            const vPerihelSquared = GM * (2 / rPerihel - 1 / a);
+            const vPerihel = Math.sqrt(vPerihelSquared);
+            
+            return { v, vPerihel, vPercent: (v / vPerihel) * 100 };
+        }
+        
+        // Calculate energies (physikalisch korrekt)
+        function getEnergies(r, ecc) {
+            // Gesamtenergie (konstant): E_ges = -GM/(2a)
+            const E_ges = -GM / (2 * a);
+            
+            // Potentielle Energie: U = -GM/r (negativ)
+            const U = -GM / r;
+            
+            // Kinetische Energie: K = E_ges - U = GM/r - GM/(2a) (positiv)
+            const K = E_ges - U;
+            
+            // Beträge für Darstellung
+            const abs_U = Math.abs(U);
+            const abs_E_ges = Math.abs(E_ges);
+            
+            // Maximale kinetische Energie (im Perihel) für Normalisierung
+            const rPerihel = a * (1 - ecc);
+            const K_max = GM / rPerihel - GM / (2 * a);
+            
+            // Prozentwerte relativ zu K_max (maximale kinetische Energie)
+            // Damit ist die Summe nicht immer 100%, sondern zeigt die Energieverteilung
+            const K_percent = (K / K_max) * 100;
+            
+            // |U| = K + |E_ges|, also |U|/K_max = K/K_max + |E_ges|/K_max
+            const abs_E_ges_percent = (abs_E_ges / K_max) * 100;
+            const abs_U_percent = K_percent + abs_E_ges_percent;
+            
+            // Für den Balken: Zeige Anteil von K und |E_ges| an |U|
+            // Oder alternativ: K als grüner Balken, |E_ges| als konstanter Referenzwert
+            // Hier: K und (|U| - K) = |E_ges| als zwei Teile
+            const totalBar = abs_U_percent;
+            const K_bar_percent = (K_percent / totalBar) * 100;
+            const E_ges_bar_percent = (abs_E_ges_percent / totalBar) * 100;
+            
+            return {
+                U,
+                K,
+                E_ges,
+                abs_U,
+                abs_E_ges,
+                K_percent,
+                abs_U_percent,
+                K_bar_percent,
+                E_ges_bar_percent
+            };
+        }
+        
+        // Draw the simulation
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#0f0f1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate current orbital parameters
+            const c = eccentricity * a; // Distance from center to focus
+            const b = a * Math.sqrt(1 - eccentricity * eccentricity); // Semi-minor axis
+            
+            // Draw ellipse
+            ctx.strokeStyle = '#4da8da';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY, a, b, 0, 0, 2 * Math.PI);
+            ctx.stroke();
+            
+            // Draw focus points
+            ctx.fillStyle = '#666';
+            ctx.beginPath();
+            ctx.arc(centerX - c, centerY, 4, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#666';
+            ctx.beginPath();
+            ctx.arc(centerX + c, centerY, 4, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Central body at focus (left focus)
+            ctx.fillStyle = '#f39c12';
+            ctx.beginPath();
+            ctx.arc(centerX - c, centerY, 15, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = '16px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Z', centerX - c, centerY);
+            
+            // Calculate orbital position
+            const pos = getOrbitalPosition(meanAnomaly, eccentricity);
+            
+            // Calculate distance from focus (central body)
+            const r = pos.r;
+            
+            // Calculate velocity
+            const vel = getVelocity(r, eccentricity);
+            
+            // Calculate energies
+            const energies = getEnergies(r, eccentricity);
+            
+            // Draw orbiting body (x-Koordinate gespiegelt)
+            const bodyX = centerX - c - pos.x;
+            const bodyY = centerY + pos.y;
+            
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.arc(bodyX, bodyY, 10, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Draw velocity vector
+            const velScale = 50;
+            const velAngle = pos.trueAnomaly + Math.PI / 2;
+            ctx.strokeStyle = '#2ecc71';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(bodyX, bodyY);
+            ctx.lineTo(bodyX + velScale * vel.v * Math.cos(velAngle), 
+                      bodyY + velScale * vel.v * Math.sin(velAngle));
+            ctx.stroke();
+            
+            // Draw distance line
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(centerX - c, centerY);
+            ctx.lineTo(bodyX, bodyY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Update info displays
+            // Aphelion distance for normalization
+            const rAphel = a * (1 + eccentricity);
+            const distancePercent = (r / rAphel) * 100;
+            
+            velocityValue.textContent = vel.vPercent.toFixed(1);
+            distanceValue.textContent = distancePercent.toFixed(1);
+            
+            // Update energy bars (physikalisch korrekt)
+            // Roter Balken: |E_pot|, grüner Balken: E_kin
+            // Da |E_pot| = E_kin + |E_ges|, ist der rote Balken immer größer
+            // Wir zeigen E_kin als grünen Teil und |E_ges| als roten Rest
+            const kineticBarPercent = energies.K_bar_percent;
+            const potentialBarPercent = 100 - kineticBarPercent;
+            
+            kineticBar.style.width = kineticBarPercent + '%';
+            potentialBar.style.width = potentialBarPercent + '%';
+            kineticValue.textContent = kineticBarPercent.toFixed(0);
+            potentialValue.textContent = potentialBarPercent.toFixed(0);
+            
+            // Update mean anomaly - deutlich schneller für sichtbare Bewegung
+            if (isRunning) {
+                // Basis: ~0.02 rad pro Frame bei speedFactor=1 (ca. 5 Sekunden pro Umdrehung)
+                const deltaAnomaly = 0.02 * speedFactor;
+                meanAnomaly += deltaAnomaly;
+                if (meanAnomaly >= 2 * Math.PI) meanAnomaly -= 2 * Math.PI;
+            }
+            
+            requestAnimationFrame(draw);
+        }
+        
+        // Start simulation
+        draw();
+    </script>
+</body>
+</html>
