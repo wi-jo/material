@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elektroskop Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            padding-top: 80px;
+        }
+
+        h1 {
+            color: #fff;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .electroscope-container {
+            position: relative;
+            width: 300px;
+            height: 500px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .electroscope {
+            position: relative;
+            width: 200px;
+            height: 400px;
+            margin: 0 auto;
+        }
+
+        /* Metallkugel oben */
+        .metal-ball {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle at 30% 30%, #c0c0c0, #808080);
+            border-radius: 50%;
+            left: 50%;
+            transform: translateX(-50%);
+            top: 0;
+            z-index: 10;
+        }
+
+        /* Metallstab */
+        .metal-rod {
+            position: absolute;
+            width: 8px;
+            height: 250px;
+            background: linear-gradient(90deg, #a0a0a0, #d0d0d0, #a0a0a0);
+            left: 50%;
+            transform: translateX(-50%);
+            top: 35px;
+            z-index: 5;
+        }
+
+        /* Glasgehäuse */
+        .glass-case {
+            position: absolute;
+            width: 140px;
+            height: 200px;
+            border: 3px solid rgba(200, 200, 200, 0.5);
+            border-radius: 10px 10px 20px 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            top: 180px;
+            background: rgba(200, 220, 255, 0.1);
+            z-index: 1;
+        }
+
+        /* Zeiger */
+        .pointer {
+            position: absolute;
+            width: 4px;
+            height: 80px;
+            background: linear-gradient(90deg, #ff6b6b, #ee5a5a);
+            left: 50%;
+            transform-origin: top center;
+            transform: translateX(-50%) rotate(0deg);
+            top: 200px;
+            z-index: 3;
+            transition: transform 0.5s ease-out;
+            border-radius: 2px;
+        }
+
+        /* Geladener Stab (waagrecht/horizontal) - von links kommend */
+        .charged-rod {
+            position: absolute;
+            width: 100px;
+            height: 12px;
+            border-radius: 6px;
+            left: -100px;
+            top: 20px;
+            z-index: 15;
+            transition: left 1s ease-in-out, opacity 0.5s ease-in-out;
+            opacity: 1;
+        }
+
+        .charged-rod.positive {
+            background: linear-gradient(90deg, #ff6b6b, #ee5a5a);
+            box-shadow: 0 0 15px rgba(255, 107, 107, 0.8);
+        }
+
+        .charged-rod.negative {
+            background: linear-gradient(90deg, #4fc3f7, #0288d1);
+            box-shadow: 0 0 15px rgba(79, 195, 247, 0.8);
+        }
+
+        /* Erdungskabel - von links zur Kugel */
+        .ground-cable {
+            position: absolute;
+            width: 0px;
+            height: 6px;
+            background: linear-gradient(90deg, #4caf50, #388e3c);
+            left: 0px;
+            top: 20px;
+            z-index: 20;
+            transition: width 0.5s ease-in-out;
+            border-radius: 3px;
+        }
+
+        .ground-cable.connected {
+            width: 80px;
+        }
+
+        .ground-symbol {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            left: -50px;
+            top: 0px;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .ground-symbol.visible {
+            opacity: 1;
+        }
+
+        /* Elektronen */
+        .electron {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle at 30% 30%, #4fc3f7, #0288d1);
+            border-radius: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 6;
+            transition: all 0.5s ease-in-out;
+            box-shadow: 0 0 5px #4fc3f7;
+        }
+
+        .electron::after {
+            content: '-';
+            position: absolute;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Positive Ladung (für positiven Stab) */
+        .positive-charge {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #ee5a5a);
+            border-radius: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 6;
+            transition: all 0.5s ease-in-out;
+            box-shadow: 0 0 5px #ff6b6b;
+        }
+
+        .positive-charge::after {
+            content: '+';
+            position: absolute;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .controls h2 {
+            color: #fff;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        .btn-positive {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+            color: white;
+        }
+
+        .btn-positive:hover {
+            background: linear-gradient(135deg, #ff8787, #ff6b6b);
+            transform: scale(1.05);
+        }
+
+        .btn-negative {
+            background: linear-gradient(135deg, #4fc3f7, #0288d1);
+            color: white;
+        }
+
+        .btn-negative:hover {
+            background: linear-gradient(135deg, #81d4fa, #4fc3f7);
+            transform: scale(1.05);
+        }
+
+        .btn-ground {
+            background: linear-gradient(135deg, #4caf50, #388e3c);
+            color: white;
+        }
+
+        .btn-ground:hover {
+            background: linear-gradient(135deg, #66bb6a, #4caf50);
+            transform: scale(1.05);
+        }
+
+        .status {
+            color: #fff;
+            text-align: center;
+            font-size: 18px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+
+        .info {
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+            max-width: 300px;
+            line-height: 1.6;
+        }
+
+        .rod-controls {
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            padding-top: 20px;
+        }
+
+        .rod-controls h3 {
+            color: #fff;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>⚡ Elektroskop Simulation ⚡</h1>
+    
+    <div class="container">
+        <div class="electroscope-container">
+            <div class="electroscope">
+                <div class="charged-rod" id="chargedRod"></div>
+                <div class="ground-cable" id="groundCable"></div>
+                <div class="ground-symbol" id="groundSymbol">
+                    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <line x1="20" y1="0" x2="20" y2="15" stroke="#4caf50" stroke-width="3"/>
+                        <line x1="5" y1="15" x2="35" y2="15" stroke="#4caf50" stroke-width="3"/>
+                        <line x1="10" y1="22" x2="30" y2="22" stroke="#4caf50" stroke-width="3"/>
+                        <line x1="15" y1="29" x2="25" y2="29" stroke="#4caf50" stroke-width="3"/>
+                    </svg>
+                </div>
+                <div class="metal-ball" id="metalBall"></div>
+                <div class="metal-rod" id="metalRod"></div>
+                <div class="glass-case"></div>
+                <div class="pointer" id="pointer"></div>
+                <div id="electrons-container"></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h2>Geladenen Stab verwenden</h2>
+            <div class="button-group">
+                <button class="btn-positive" onclick="useChargedRod('positive')">Positiver Stab</button>
+                <button class="btn-negative" onclick="useChargedRod('negative')">Negativer Stab</button>
+            </div>
+            
+            <div class="rod-controls">
+                <h3>Erdung</h3>
+                <div class="button-group">
+                    <button class="btn-ground" onclick="groundElectroscope()" id="groundBtn">Erdungskabel anschließen</button>
+                </div>
+            </div>
+            
+            <div class="status" id="status">Zustand: Neutral</div>
+        </div>
+    </div>
+
+    <script>
+        const pointer = document.getElementById('pointer');
+        const electronsContainer = document.getElementById('electrons-container');
+        const statusDisplay = document.getElementById('status');
+        const chargedRod = document.getElementById('chargedRod');
+        const groundCable = document.getElementById('groundCable');
+        const groundSymbol = document.getElementById('groundSymbol');
+        const groundBtn = document.getElementById('groundBtn');
+        
+        let currentCharge = 'neutral';
+        let electronElements = [];
+        let positiveChargeElements = [];
+        let isAnimating = false;
+        let isGrounded = false;
+        
+        // Zentrierte Positionen (electroscope ist 200px breit)
+        const centerX = 100; // Mitte des 200px electroscope Containers
+        const rodStartY = 35; // Oberkante des vertikalen Stabs
+        const rodEndY = 285; // Unterkante des vertikalen Stabs (35 + 250)
+        const pointerPivotY = 200; // Drehpunkt des Zeigers
+        const pointerLength = 80; // Länge des Zeigers
+        const ballRadius = 20; // Radius der Kugel
+        const ballCenterY = 20; // Mitte der Kugel
+        const ballCenterX = centerX; // Mitte der Kugel (X-Position)
+        const ballLeftEdge = ballCenterX - ballRadius; // Linker Rand der Kugel (80px)
+        
+        // Stab-Positionen
+        const rodStartPosition = -100; // Startposition links außerhalb
+        const rodEndPosition = -20; // Endposition (rechte Spitze berührt Kugel bei x=80)
+        const rodWidth = 100; // Breite des Stabs
+
+        // Alle Elektronen entfernen
+        function clearElectrons() {
+            electronElements.forEach(e => {
+                if (e.parentNode) {
+                    e.parentNode.removeChild(e);
+                }
+            });
+            electronElements = [];
+            
+            positiveChargeElements.forEach(e => {
+                if (e.parentNode) {
+                    e.parentNode.removeChild(e);
+                }
+            });
+            positiveChargeElements = [];
+        }
+
+        // Elektron erstellen
+        function createElectron(top, left, opacity = 1, container = electronsContainer) {
+            const electron = document.createElement('div');
+            electron.className = 'electron';
+            electron.style.top = top + 'px';
+            electron.style.left = left + 'px';
+            electron.style.opacity = '0';
+            container.appendChild(electron);
+            electronElements.push(electron);
+            
+            // Fade-in Animation
+            setTimeout(() => {
+                electron.style.opacity = opacity;
+            }, 50);
+            
+            return electron;
+        }
+
+        // Positive Ladung erstellen (für positiven Stab)
+        function createPositiveCharge(top, left, opacity = 1) {
+            const charge = document.createElement('div');
+            charge.className = 'positive-charge';
+            charge.style.top = top + 'px';
+            charge.style.left = left + 'px';
+            charge.style.opacity = '0';
+            electronsContainer.appendChild(charge);
+            positiveChargeElements.push(charge);
+            
+            // Fade-in Animation
+            setTimeout(() => {
+                charge.style.opacity = opacity;
+            }, 50);
+            
+            return charge;
+        }
+
+        // Elektronen AUF dem Metallstab positionieren (direkt auf dem Stab)
+        function positionElectronsOnRod(count, startY, endY) {
+            const spacing = (endY - startY) / (count + 1);
+            for (let i = 0; i < count; i++) {
+                const top = startY + spacing * (i + 1);
+                // Elektronen direkt auf der Mitte des Stabs (centerX = 100px)
+                createElectron(top, centerX);
+            }
+        }
+
+        // Elektronen AUF der Metallkugel positionieren (am Rand der Kugel)
+        function positionElectronsOnBall(count) {
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2;
+                const dist = ballRadius - 4; // Innerhalb der Kugel (damit sie sichtbar sind)
+                const x = ballCenterX + Math.cos(angle) * dist;
+                const y = ballCenterY + Math.sin(angle) * dist;
+                createElectron(y, x);
+            }
+        }
+
+        // Elektronen AUF dem Zeiger positionieren (entlang des Zeigers)
+        function positionElectronsOnPointer(count, angleDeg) {
+            const angleRad = -angleDeg * Math.PI / 180; // Negativ weil CSS Rotation andersrum
+            
+            for (let i = 0; i < count; i++) {
+                const progress = (i + 1) / (count + 1);
+                const distanceFromPivot = progress * pointerLength;
+                
+                // Position berechnen basierend auf dem Ausschlagwinkel
+                // Der Zeiger rotiert um seinen oberen Punkt (pointerPivotY, centerX)
+                const offsetX = Math.sin(angleRad) * distanceFromPivot;
+                const offsetY = Math.cos(angleRad) * distanceFromPivot;
+                
+                const top = pointerPivotY + offsetY;
+                const left = centerX + offsetX;
+                
+                createElectron(top, left);
+            }
+        }
+
+        // Positive Ladungen auf dem Stab positionieren
+        function positionPositiveChargesOnRod(count, startY, endY) {
+            const spacing = (endY - startY) / (count + 1);
+            for (let i = 0; i < count; i++) {
+                const top = startY + spacing * (i + 1);
+                createPositiveCharge(top, centerX);
+            }
+        }
+
+        // Elektronen auf dem horizontalen Stab positionieren
+        function positionElectronsOnHorizontalRod(count, rodLeft) {
+            const startX = rodLeft + 10; // 10px Abstand vom linken Rand
+            const endX = rodLeft + rodWidth - 10; // 10px Abstand vom rechten Rand
+            const spacingX = (endX - startX) / (count + 1);
+            
+            for (let i = 0; i < count; i++) {
+                const left = startX + spacingX * (i + 1);
+                createElectron(ballCenterY, left);
+            }
+        }
+
+        // Erdungskabel anschließen/entfernen
+        function groundElectroscope() {
+            if (isAnimating) return;
+            
+            if (!isGrounded) {
+                // Kabel anschließen
+                isGrounded = true;
+                groundCable.classList.add('connected');
+                groundSymbol.classList.add('visible');
+                groundBtn.textContent = 'Erdungskabel entfernen';
+                
+                // Elektronen fließen ab
+                setTimeout(() => {
+                    clearElectrons();
+                    currentCharge = 'neutral';
+                    pointer.style.transform = 'translateX(-50%) rotate(0deg)';
+                    statusDisplay.textContent = 'Zustand: Neutral (geerdet)';
+                    statusDisplay.style.background = 'rgba(76, 175, 80, 0.3)';
+                }, 500);
+            } else {
+                // Kabel entfernen
+                isGrounded = false;
+                groundCable.classList.remove('connected');
+                groundSymbol.classList.remove('visible');
+                groundBtn.textContent = 'Erdungskabel anschließen';
+            }
+        }
+
+        // Erdungskabel ausblenden
+        function hideGroundCable() {
+            if (isGrounded) {
+                isGrounded = false;
+                groundCable.classList.remove('connected');
+                groundSymbol.classList.remove('visible');
+                groundBtn.textContent = 'Erdungskabel anschließen';
+            }
+        }
+
+        // Geladenen Stab verwenden
+        function useChargedRod(rodCharge) {
+            if (isAnimating) return;
+            isAnimating = true;
+            
+            // Stab sichtbar machen und zurücksetzen (links außerhalb)
+            chargedRod.style.opacity = '1';
+            chargedRod.style.left = rodStartPosition + 'px';
+            chargedRod.className = 'charged-rod ' + rodCharge;
+            
+            // Erdungskabel ausblenden
+            hideGroundCable();
+            
+            // Sofortige Animation starten (keine Verzögerung)
+            setTimeout(() => {
+                // Stab nach rechts bewegen (bis rechte Spitze die Kugel berührt)
+                // Kugel linker Rand ist bei ballLeftEdge = 80px
+                // Stab ist 100px breit, also linke Position = 80 - 100 = -20px
+                chargedRod.style.left = rodEndPosition + 'px'; // Rechte Spitze des Stabs berührt Kugel
+                
+                // Sofort nach dem Annähern Ladung übertragen
+                setTimeout(() => {
+                    if (rodCharge === 'negative') {
+                        // Negativer Stab: Elektronen fließen auf das Elektroskop
+                        transferElectronsToElectroscope();
+                    } else if (rodCharge === 'positive') {
+                        // Positiver Stab: Elektronen fließen vom Elektroskop zum Stab
+                        transferElectronsToRod();
+                    }
+                    
+                    // Stab wieder nach links bewegen und ausblenden
+                    setTimeout(() => {
+                        chargedRod.style.left = rodStartPosition + 'px';
+                        chargedRod.style.opacity = '0';
+                        isAnimating = false;
+                    }, 1000);
+                }, 800);
+            }, 50);
+        }
+
+        // Elektronen vom Stab auf das Elektroskop übertragen (negativer Stab)
+        function transferElectronsToElectroscope() {
+            clearElectrons();
+            
+            currentCharge = 'negative';
+            pointer.style.transform = 'translateX(-50%) rotate(-30deg)';
+            statusDisplay.textContent = 'Zustand: Negativ geladen (Elektronen vom Stab)';
+            statusDisplay.style.background = 'rgba(79, 195, 247, 0.3)';
+            
+            // Erstelle Elektronen auf dem waagrechten Stab (von links kommend)
+            // Elektronen gleichmäßig auf dem Stab verteilen
+            positionElectronsOnHorizontalRod(8, rodEndPosition);
+            
+            // Animation: Elektronen bewegen sich sofort zur Kugel
+            setTimeout(() => {
+                electronElements.forEach((e, index) => {
+                    setTimeout(() => {
+                        e.style.left = ballCenterX + 'px';
+                        e.style.top = ballCenterY + 'px';
+                    }, index * 50);
+                });
+            }, 100);
+            
+            // Nach der Animation Elektronen richtig positionieren
+            setTimeout(() => {
+                clearElectrons();
+                positionElectronsOnBall(6);
+                positionElectronsOnRod(10, rodStartY - 40, rodEndY + 25);
+                positionElectronsOnPointer(3, -30);
+            }, 800);
+        }
+
+        // Elektronen vom Elektroskop zum Stab übertragen (positiver Stab)
+        function transferElectronsToRod() {
+            clearElectrons();
+            
+            // Erst normale Elektronen anzeigen
+            positionElectronsOnBall(6);
+            positionElectronsOnRod(10, rodStartY - 40, rodEndY + 25);
+            
+            currentCharge = 'positive';
+            pointer.style.transform = 'translateX(-50%) rotate(-30deg)';
+            statusDisplay.textContent = 'Zustand: Positiv geladen (Elektronen zum Stab)';
+            statusDisplay.style.background = 'rgba(255, 107, 107, 0.3)';
+            
+            // Animation: Elektronen bewegen sich sofort zur Kugel und dann zum Stab
+            setTimeout(() => {
+                const electronsOnBall = electronElements.slice(0, 6);
+                const electronsOnRod = electronElements.slice(6, 12);
+                
+                // Elektronen zur Kugel bewegen
+                electronsOnRod.forEach((e, index) => {
+                    setTimeout(() => {
+                        e.style.top = ballCenterY + 'px';
+                        e.style.left = ballCenterX + 'px';
+                    }, index * 40);
+                });
+                
+                // Dann zum Stab (waagrecht, von links kommend)
+                setTimeout(() => {
+                    electronElements.forEach((e, index) => {
+                        setTimeout(() => {
+                            // Position auf dem horizontalen Stab berechnen
+                            const startX = rodEndPosition + 10;
+                            const endX = rodEndPosition + rodWidth - 10;
+                            const spacingX = (endX - startX) / 7;
+                            e.style.left = (startX + spacingX * (index % 8)) + 'px';
+                            e.style.top = ballCenterY + 'px';
+                            e.style.opacity = '0';
+                        }, index * 50);
+                    });
+                }, 400);
+            }, 100);
+            
+            // Nach der Animation weniger Elektronen anzeigen
+            setTimeout(() => {
+                clearElectrons();
+                positionElectronsOnBall(3);
+                positionElectronsOnRod(3, rodStartY - 40, rodEndY - 200);
+            }, 800);
+        }
+
+        // Initialisierung - neutraler Zustand
+        currentCharge = 'neutral';
+        pointer.style.transform = 'translateX(-50%) rotate(0deg)';
+        statusDisplay.textContent = 'Zustand: Neutral';
+        statusDisplay.style.background = 'rgba(0, 0, 0, 0.3)';
+        chargedRod.style.opacity = '0';
+    </script>
+</body>
+</html>
