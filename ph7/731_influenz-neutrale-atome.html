@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kräfte auf neutrale Ionen - Simulation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+            padding: 20px;
+        }
+        h1 {
+            color: #333;
+        }
+        .header-label {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #555;
+        }
+        #canvas-container {
+            position: relative;
+            display: inline-block;
+            margin: 20px;
+        }
+        canvas {
+            border: 2px solid #333;
+            background-color: #fff;
+            border-radius: 10px;
+        }
+        .controls {
+            margin: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 5px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #4CAF50;
+            color: white;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .charge-selector {
+            margin: 15px;
+        }
+        .charge-selector label {
+            font-size: 16px;
+            margin: 0 10px;
+        }
+        .delta-label {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 1s ease-in;
+        }
+        .delta-minus {
+            color: #ff0000;
+        }
+        .delta-plus {
+            color: #0000ff;
+        }
+        .info {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .footer {
+            margin-top: 40px;
+            font-size: 10px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <h1>Kräfte auf neutrale Atome</h1>
+    
+    <div class="header-label">
+        <span id="ion-label">Positives Ion</span> links &nbsp;&nbsp;|&nbsp;&nbsp; Neutrales Atom rechts
+    </div>
+    
+    <div id="canvas-container">
+        <canvas id="simulationCanvas" width="800" height="400"></canvas>
+        <div id="delta-minus" class="delta-label delta-minus">δ⁻</div>
+        <div id="delta-plus" class="delta-label delta-plus">δ⁺</div>
+    </div>
+    
+    <div class="controls">
+        <div class="charge-selector">
+            <label>
+                <input type="radio" name="ionCharge" value="positive" checked> Positives Ion
+            </label>
+            <label>
+                <input type="radio" name="ionCharge" value="negative"> Negatives Ion
+            </label>
+        </div>
+        
+        <button id="startBtn" onclick="startAnimation()">Ion bewegen</button>
+        <button id="resetBtn" onclick="resetSimulation()">Zurücksetzen</button>
+    </div>
+    
+    <div class="info">
+        <p>Wenn sich ein geladenes Ion einem neutralen Atom nähert, werden die Elektronen im Atom verschoben. 
+        Bei einem positiven Ion wandern die Elektronen zur linken Seite (δ⁻), bei einem negativen Ion zur rechten Seite (δ⁺). 
+	</p>
+	<p> Dies erzeugt eine temporäre Ladungstrennung im Atom. </p>
+
+	<p> Dadurch kommt es im Endeffekt zu einer Anziehung des neutralen Atoms. Die Kräfte sind aber sehr gering.</p>
+    </div>
+
+    <div class="footer">
+        WIJO-Animation | 2026-12
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        const deltaMinus = document.getElementById('delta-minus');
+        const deltaPlus = document.getElementById('delta-plus');
+        const ionLabel = document.getElementById('ion-label');
+        const startBtn = document.getElementById('startBtn');
+        
+        // Atom-Position
+        const atomX = 600;
+        const atomY = 200;
+        const atomRadius = 80;
+        
+        // Ion-Position
+        let ionX = 100;
+        const ionY = 200;
+        const ionRadius = 30;
+        
+        // Elektronen
+        const electrons = [];
+        const numElectrons = 100;
+        
+        // Animationsstatus
+        let isAnimating = false;
+        let animationProgress = 0;
+        let ionCharge = 'positive';
+        
+        // Elektronen initialisieren
+        function initElectrons() {
+            electrons.length = 0;
+            for (let i = 0; i < numElectrons; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = Math.random() * atomRadius * 0.8;
+                electrons.push({
+                    x: atomX + Math.cos(angle) * radius,
+                    y: atomY + Math.sin(angle) * radius,
+                    baseX: atomX + Math.cos(angle) * radius,
+                    baseY: atomY + Math.sin(angle) * radius,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5
+                });
+            }
+        }
+        
+        // Ion zeichnen
+        function drawIon() {
+            ctx.beginPath();
+            ctx.arc(ionX, ionY, ionRadius, 0, Math.PI * 2);
+            
+            if (ionCharge === 'positive') {
+                ctx.fillStyle = '#ff6b6b';
+                ctx.fill();
+                ctx.strokeStyle = '#cc0000';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Plus-Zeichen
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 30px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('+', ionX, ionY);
+            } else {
+                ctx.fillStyle = '#6b6bff';
+                ctx.fill();
+                ctx.strokeStyle = '#0000cc';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Minus-Zeichen
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 30px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('−', ionX, ionY);
+            }
+        }
+        
+        // Atomkern zeichnen
+        function drawNucleus() {
+            ctx.beginPath();
+            ctx.arc(atomX, atomY, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff6666';
+            ctx.fill();
+            ctx.strokeStyle = '#cc3333';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        
+        // Elektronenwolke zeichnen
+        function drawElectronCloud() {
+            // Hintergrund der Elektronenwolke
+            ctx.beginPath();
+            ctx.arc(atomX, atomY, atomRadius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(200, 200, 255, 0.2)';
+            ctx.fill();
+            
+            // Elektronen zeichnen und bewegen
+            ctx.fillStyle = '#0066ff';
+            for (let electron of electrons) {
+                // Zufällige Bewegung
+                electron.x += electron.vx;
+                electron.y += electron.vy;
+                
+                // Begrenzung auf Atomgebiet
+                const dx = electron.x - atomX;
+                const dy = electron.y - atomY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > atomRadius * 0.9) {
+                    const angle = Math.atan2(dy, dx);
+                    electron.x = atomX + Math.cos(angle) * atomRadius * 0.9;
+                    electron.y = atomY + Math.sin(angle) * atomRadius * 0.9;
+                    electron.vx *= -0.5;
+                    electron.vy *= -0.5;
+                }
+                
+                // Zufällige Richtungsänderung
+                if (Math.random() < 0.02) {
+                    electron.vx = (Math.random() - 0.5) * 0.5;
+                    electron.vy = (Math.random() - 0.5) * 0.5;
+                }
+                
+                // Elektron zeichnen
+                ctx.beginPath();
+                ctx.arc(electron.x, electron.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // Elektronen verschieben basierend auf Ion-Position und Ladung
+        function shiftElectrons() {
+            const distance = atomX - ionX;
+            const maxShift = 50;
+            const shiftFactor = Math.min(1, (400 - distance) / 400);
+            
+            for (let i = 0; i < electrons.length; i++) {
+                const electron = electrons[i];
+                
+                // 10-15 Elektronen bleiben auf der anderen Seite
+                if (i < 12) {
+                    continue;
+                }
+                
+                let shiftDirection;
+                if (ionCharge === 'positive') {
+                    // Positive Ion: Elektronen nach links
+                    shiftDirection = -1;
+                } else {
+                    // Negative Ion: Elektronen nach rechts
+                    shiftDirection = 1;
+                }
+                
+                const shift = shiftDirection * maxShift * shiftFactor;
+                electron.x = electron.baseX + shift;
+            }
+        }
+        
+        // Delta-Beschriftungen anzeigen
+        function showDeltaLabels() {
+            const container = document.getElementById('canvas-container');
+            const containerRect = container.getBoundingClientRect();
+            
+            if (ionCharge === 'positive') {
+                deltaMinus.style.left = (atomX - atomRadius + 30) + 'px';
+                deltaMinus.style.top = (atomY - atomRadius - 20) + 'px';
+                deltaPlus.style.left = (atomX + atomRadius - 30) + 'px';
+                deltaPlus.style.top = (atomY - atomRadius - 20) + 'px';
+            } else {
+                deltaPlus.style.left = (atomX - atomRadius + 30) + 'px';
+                deltaPlus.style.top = (atomY - atomRadius - 20) + 'px';
+                deltaMinus.style.left = (atomX + atomRadius - 30) + 'px';
+                deltaMinus.style.top = (atomY - atomRadius - 20) + 'px';
+            }
+            
+            setTimeout(() => {
+                deltaMinus.style.opacity = '1';
+                deltaPlus.style.opacity = '1';
+            }, 500);
+        }
+        
+        // Delta-Beschriftungen ausblenden
+        function hideDeltaLabels() {
+            deltaMinus.style.opacity = '0';
+            deltaPlus.style.opacity = '0';
+        }
+        
+        // Gesamte Szene zeichnen
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawIon();
+            drawNucleus();
+            drawElectronCloud();
+            
+            if (isAnimating) {
+                shiftElectrons();
+            }
+        }
+        
+        // Animation starten
+        function startAnimation() {
+            if (isAnimating) return;
+            
+            // Ion-Ladung lesen
+            const chargeRadios = document.getElementsByName('ionCharge');
+            for (let radio of chargeRadios) {
+                if (radio.checked) {
+                    ionCharge = radio.value;
+                    break;
+                }
+            }
+            
+            // Label aktualisieren
+            ionLabel.textContent = ionCharge === 'positive' ? 'Positives Ion' : 'Negatives Ion';
+            
+            isAnimating = true;
+            startBtn.disabled = true;
+            hideDeltaLabels();
+            
+            const startX = ionX;
+            const targetX = atomX - atomRadius - ionRadius - 20;
+            const duration = 5000; // 5 Sekunden
+            const startTime = Date.now();
+            
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                animationProgress = Math.min(1, elapsed / duration);
+                
+                // Easing für sanfte Bewegung
+                const easeProgress = 1 - Math.pow(1 - animationProgress, 3);
+                
+                ionX = startX + (targetX - startX) * easeProgress;
+                
+                draw();
+                
+                if (animationProgress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isAnimating = false;
+                    showDeltaLabels();
+                }
+            }
+            
+            animate();
+        }
+        
+        // Simulation zurücksetzen
+        function resetSimulation() {
+            isAnimating = false;
+            animationProgress = 0;
+            ionX = 100;
+            startBtn.disabled = false;
+            hideDeltaLabels();
+            initElectrons();
+            draw();
+        }
+        
+        // Initialisierung
+        initElectrons();
+        draw();
+        
+        // Kontinuierliche Animation für Elektronenbewegung
+        function continuousAnimation() {
+            if (!isAnimating) {
+                draw();
+            }
+            requestAnimationFrame(continuousAnimation);
+        }
+        continuousAnimation();
+    </script>
+</body>
+</html>
