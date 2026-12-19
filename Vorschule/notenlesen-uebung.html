@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notenlesen üben</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .mode-selection {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 12px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .mode-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .score-item {
+            text-align: center;
+        }
+
+        .score-label {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .score-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .score-value.correct {
+            color: #4caf50;
+        }
+
+        .score-value.wrong {
+            color: #f44336;
+        }
+
+        .game-area {
+            text-align: center;
+            padding: 20px;
+            background: #fafafa;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            min-height: 200px;
+        }
+
+        .instruction {
+            text-align: center;
+            color: #666;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        .note-display {
+            height: 200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .note-display svg {
+            height: 180px;
+            width: auto;
+        }
+
+        .letter-display {
+            font-size: 60px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            padding: 20px;
+        }
+
+        .options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .options.five-columns {
+            grid-template-columns: repeat(5, 1fr);
+        }
+
+        .option-btn {
+            padding: 15px 10px;
+            font-size: 20px;
+            font-weight: bold;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            background: white;
+            color: #667eea;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .option-btn:disabled {
+            cursor: default;
+            opacity: 0.7;
+        }
+
+        .option-btn.correct {
+            background: #4caf50 !important;
+            border-color: #4caf50 !important;
+            color: white !important;
+        }
+
+        .option-btn.wrong {
+            background: #f44336 !important;
+            border-color: #f44336 !important;
+            color: white !important;
+        }
+
+        .option-btn svg {
+            height: 60px;
+            width: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .feedback {
+            font-size: 18px;
+            font-weight: bold;
+            height: 30px;
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .feedback.correct {
+            color: #4caf50;
+        }
+
+        .feedback.wrong {
+            color: #f44336;
+        }
+
+        .next-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #667eea;
+            color: white;
+            margin-top: 15px;
+        }
+
+        .next-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .next-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .streak-indicator {
+            font-size: 24px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎵 Notenlesen üben</h1>
+        
+        <div class="mode-selection">
+            <button class="mode-btn active" id="mode-note-to-letter" onclick="setMode('note-to-letter')">
+                Note → Buchstabe
+            </button>
+            <button class="mode-btn" id="mode-letter-to-note" onclick="setMode('letter-to-note')">
+                Buchstabe → Note
+            </button>
+        </div>
+
+        <div class="score-board">
+            <div class="score-item">
+                <div class="score-label">✓ Richtig</div>
+                <div class="score-value correct" id="correct-score">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">✗ Falsch</div>
+                <div class="score-value wrong" id="wrong-score">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">🔥 Serie</div>
+                <div class="score-value" id="streak-score">0</div>
+            </div>
+        </div>
+
+        <div class="game-area">
+            <p class="instruction" id="instruction">Wähle den richtigen Buchstaben zur Note!</p>
+            
+            <div class="note-display" id="note-display"></div>
+            <div class="letter-display hidden" id="letter-display"></div>
+            
+            <div class="options" id="options"></div>
+            
+            <div class="feedback" id="feedback"></div>
+        </div>
+
+        <button class="next-btn" id="next-btn" onclick="newQuestion()" disabled>
+            Nächste Frage →
+        </button>
+    </div>
+
+    <script>
+        // Verfügbare Noten eine Oktave tiefer: f, g, a (klein) und c', d' (eingestrichen)
+        // Im Violinschlüssel (Linien von UNTEN nach OBEN in der Musiktheorie):
+        // 1. Linie (unten): E4
+        // 2. Linie: G4
+        // 3. Linie: B4
+        // 4. Linie: D5
+        // 5. Linie (oben): F5
+        // f = F4 (erster Zwischenraum von unten, zwischen E4 und G4)
+        // g = G4 (zweite Linie von unten)
+        // a = A4 (zweiter Zwischenraum von unten, zwischen G4 und B4)
+        // c' = C5 (dritter Zwischenraum von unten, zwischen B4 und D5)
+        // d' = D5 (vierte Linie von unten)
+        const notes = [
+            { letter: 'F', notation: "f", octave: 0 },
+            { letter: 'G', notation: "g", octave: 0 },
+            { letter: 'A', notation: "a", octave: 0 },
+            { letter: 'C', notation: "c'", octave: 1 },
+            { letter: 'D', notation: "d'", octave: 1 }
+        ];
+
+        let currentMode = 'note-to-letter';
+        let currentNote = null;
+        let correct = 0;
+        let wrong = 0;
+        let streak = 0;
+        let answered = false;
+
+        // SVG Notensymbole für den Violinschlüssel erstellen
+        function createNoteSVG(letter) {
+            // Y-Positionen im SVG (y=0 ist OBEN, y wird größer nach UNTEN)
+            // Notensystem: 5 Linien bei y = 140, 120, 100, 80, 60 (von UNTEN nach OBEN im Bild)
+            // Das entspricht: E4(140), G4(120), B4(100), D5(80), F5(60)
+            // f = F4 (erster Zwischenraum von unten) = y=130
+            // g = G4 (zweite Linie von unten) = y=120
+            // a = A4 (zweiter Zwischenraum von unten) = y=110
+            // c' = C5 (dritter Zwischenraum von unten) = y=90
+            // d' = D5 (vierte Linie von unten) = y=80
+            const positions = {
+                'F': { y: 130, helperLines: [] },           // f im ersten Zwischenraum (zwischen E4 und G4)
+                'G': { y: 120, helperLines: [] },           // g auf zweiter Linie von unten
+                'A': { y: 110, helperLines: [] },           // a im zweiten Zwischenraum (zwischen G4 und B4)
+                'C': { y: 90, helperLines: [] },            // c' im dritten Zwischenraum (zwischen B4 und D5)
+                'D': { y: 80, helperLines: [] }             // d' auf vierter Linie von unten
+            };
+
+            const pos = positions[letter];
+            
+            // ViewBox für kompaktere Darstellung
+            let svg = '<svg viewBox="0 0 160 200" xmlns="http://www.w3.org/2000/svg">';
+            
+            // Notensystem (5 Linien von UNTEN nach OBEN im Bild)
+            // Linien bei y = 140, 120, 100, 80, 60
+            for (let i = 0; i < 5; i++) {
+                const y = 140 - i * 20;
+                svg += `<line x1="40" y1="${y}" x2="140" y2="${y}" stroke="#333" stroke-width="2.5"/>`;
+            }
+            
+            // Violinschlüssel (G-Schlüssel) - näher an der Note
+            svg += '<text x="15" y="135" font-family="Arial" font-size="70" fill="#333">𝄞</text>';
+            
+            // Hilfslinien zeichnen (bei diesen Noten nicht benötigt)
+            pos.helperLines.forEach(y => {
+                svg += `<line x1="65" y1="${y}" x2="135" y2="${y}" stroke="#333" stroke-width="2.5"/>`;
+            });
+            
+            // Notenkopf (oval, schräg) - näher am Schlüssel für halben Abstand
+            svg += `<ellipse cx="110" cy="${pos.y}" rx="9" ry="7" fill="#333" transform="rotate(-20 110 ${pos.y})"/>`;
+            
+            // Notenhals-Richtung:
+            // Noten auf oder über der mittleren Linie (B4, y=100) → Hals nach UNTEN
+            // Noten unter der mittleren Linie → Hals nach OBEN
+            if (pos.y <= 100) {
+                // Hals nach unten (für c' und d')
+                svg += `<line x1="102" y1="${pos.y}" x2="102" y2="${pos.y + 45}" stroke="#333" stroke-width="3"/>`;
+            } else {
+                // Hals nach oben (für f, g, a)
+                svg += `<line x1="118" y1="${pos.y}" x2="118" y2="${pos.y - 45}" stroke="#333" stroke-width="3"/>`;
+            }
+            
+            svg += '</svg>';
+            return svg;
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            
+            // Buttons aktualisieren
+            document.getElementById('mode-note-to-letter').classList.toggle('active', mode === 'note-to-letter');
+            document.getElementById('mode-letter-to-note').classList.toggle('active', mode === 'letter-to-note');
+            
+            // Anleitung aktualisieren
+            const instruction = document.getElementById('instruction');
+            if (mode === 'note-to-letter') {
+                instruction.textContent = 'Wähle den richtigen Buchstaben zur Note!';
+            } else {
+                instruction.textContent = 'Wähle die richtige Note zum Buchstaben!';
+            }
+            
+            newQuestion();
+        }
+
+        function getRandomNote() {
+            const randomIndex = Math.floor(Math.random() * notes.length);
+            return notes[randomIndex];
+        }
+
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function newQuestion() {
+            answered = false;
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('feedback').className = 'feedback';
+            document.getElementById('next-btn').disabled = true;
+            
+            currentNote = getRandomNote();
+            
+            const noteDisplay = document.getElementById('note-display');
+            const letterDisplay = document.getElementById('letter-display');
+            const optionsDiv = document.getElementById('options');
+            
+            // Optionen zurücksetzen
+            optionsDiv.innerHTML = '';
+            optionsDiv.classList.remove('five-columns');
+            
+            if (currentMode === 'note-to-letter') {
+                // Note anzeigen, Buchstabe wählen
+                noteDisplay.innerHTML = createNoteSVG(currentNote.letter);
+                noteDisplay.classList.remove('hidden');
+                letterDisplay.classList.add('hidden');
+                
+                // Alle Buchstaben als Optionen (3 pro Reihe)
+                const shuffledLetters = shuffleArray(notes.map(n => n.letter));
+                shuffledLetters.forEach(letter => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = letter;
+                    btn.onclick = () => checkAnswer(letter, btn);
+                    optionsDiv.appendChild(btn);
+                });
+            } else {
+                // Buchstabe anzeigen, Note wählen
+                noteDisplay.classList.add('hidden');
+                letterDisplay.classList.remove('hidden');
+                letterDisplay.textContent = currentNote.letter;
+                
+                // Alle 5 Noten als Optionen nebeneinander (5 Spalten)
+                optionsDiv.classList.add('five-columns');
+                const shuffledNotes = shuffleArray([...notes]);
+                shuffledNotes.forEach(note => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerHTML = createNoteSVG(note.letter);
+                    btn.dataset.letter = note.letter;
+                    btn.onclick = () => checkAnswer(note.letter, btn);
+                    optionsDiv.appendChild(btn);
+                });
+            }
+        }
+
+        function checkAnswer(selectedLetter, selectedBtn) {
+            if (answered) return;
+            answered = true;
+            
+            const feedback = document.getElementById('feedback');
+            const buttons = document.querySelectorAll('.option-btn');
+            
+            // Alle Buttons deaktivieren
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                // Richtige Antwort grün markieren
+                if (btn.textContent === currentNote.letter || 
+                    btn.textContent === currentNote.notation ||
+                    btn.dataset.letter === currentNote.letter) {
+                    btn.classList.add('correct');
+                }
+            });
+            
+            if (selectedLetter === currentNote.letter) {
+                // Richtige Antwort
+                feedback.textContent = '✓ Richtig!';
+                feedback.className = 'feedback correct';
+                correct++;
+                streak++;
+            } else {
+                // Falsche Antwort
+                selectedBtn.classList.add('wrong');
+                feedback.textContent = `✗ Falsch! Es war ${currentNote.letter} (${currentNote.notation})`;
+                feedback.className = 'feedback wrong';
+                wrong++;
+                streak = 0;
+            }
+            
+            updateScore();
+            document.getElementById('next-btn').disabled = false;
+        }
+
+        function updateScore() {
+            document.getElementById('correct-score').textContent = correct;
+            document.getElementById('wrong-score').textContent = wrong;
+            document.getElementById('streak-score').textContent = streak;
+            
+            // Serie hervorheben
+            const streakEl = document.getElementById('streak-score');
+            if (streak >= 3) {
+                streakEl.style.color = '#ff9800';
+            } else if (streak >= 5) {
+                streakEl.style.color = '#f44336';
+            } else {
+                streakEl.style.color = '#667eea';
+            }
+        }
+
+        // Spiel initialisieren
+        newQuestion();
+    </script>
+</body>
+</html>
