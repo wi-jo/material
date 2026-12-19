@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sternenhimmel - Orion Region</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0a0a1a;
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #ffd700;
+        }
+        
+        .container {
+            position: relative;
+            display: block;
+            margin: 0 auto;
+            text-align: center;
+        }
+        
+        #sternenbild {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            border: 2px solid #333;
+            border-radius: 8px;
+            margin: 0 auto;
+        }
+        
+        .stern {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            background-color: transparent;
+            border: none;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        
+        .stern:hover {
+            background-color: rgba(255, 215, 0, 0.3);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+        
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #ffd700;
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-size: 14px;
+            white-space: nowrap;
+            pointer-events: none;
+            display: none;
+            z-index: 100;
+            border: 1px solid #ffd700;
+        }
+        
+        .footer {
+            margin-top: 60px;
+            padding: 20px;
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+            border-top: 1px solid #333;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <h1>Sternenhimmel - Orion Region</h1>
+    
+    <div class="container" id="bild-container">
+        <img id="sternenbild" src="foto.png" alt="Sternenhimmel Orion Region">
+        
+        <div id="tooltip" class="tooltip"></div>
+    </div>
+    
+    <div class="footer">
+        WIJO-Animation - 2026-12
+    </div>
+    
+    <script>
+        // Sternendaten mit Pixel-Positionen aus sterne.md
+        // Die Prozentwerte werden zur Laufzeit basierend auf der tatsächlichen Bildgröße berechnet
+        const sterneDaten = [
+            { name: "Beteigeuze", x: 634, y: 380, temp: "~3.500 K", info: "Roter Überriese (M1-M2 Ia-ab)" },
+            { name: "Bellatrix", x: 715, y: 659, temp: "~22.000 K", info: "Blauer Riese (B2 III)" },
+            { name: "Alnitak", x: 365, y: 656, temp: "~31.000 K", info: "Blauer Überriese (O9.5 Ibe) - Gürtel" },
+            { name: "Alnilam", x: 406, y: 684, temp: "~27.000 K", info: "Blauer Überriese (B0 Ia) - Gürtel" },
+            { name: "Mintaka", x: 454, y: 704, temp: "~29.500 K", info: "Blauer Riese (O9.5 II) - Gürtel" },
+            { name: "Saiph", x: 60, y: 720, temp: "~26.000 K", info: "Blauer Überriese (B0.5 Ia)" },
+            { name: "Rigel", x: 251, y: 990, temp: "~12.100 K", info: "Blauer Überriese (B8 Ia)" },
+            { name: "Elnath", x: 1490, y: 284, temp: "~13.600 K", info: "Blauer Riese (B7 III) - Stier" },
+            { name: "Hassaleh", x: 1761, y: 426, temp: "~4.500 K", info: "Roter Riese (K3 III) - Fuhrmann" },
+            { name: "Aldebaran", x: 1271, y: 897, temp: "~3.900 K", info: "Roter Riese (K5 III) - Stier" },
+            { name: "Meissa", x: 801, y: 514, temp: "~28.000 K", info: "Blauer Riese (O8 III) - Orion Kopf" },
+            { name: "π³ Orionis", x: 251, y: 766, temp: "~11.500 K", info: "Blau-weißer Riese (B3 V)" }
+        ];
+        
+        const container = document.getElementById('bild-container');
+        const tooltip = document.getElementById('tooltip');
+        const img = document.getElementById('sternenbild');
+        
+        // Tatsächliche Bildgröße (wird nach Laden des Bildes gesetzt)
+        let bildBreite = 0;
+        let bildHoehe = 0;
+        
+        // Funktion zum Berechnen der Prozentwerte aus Pixel-Positionen
+        function berechneProzent(x, y) {
+            const left = (x / bildBreite) * 100;
+            const top = (y / bildHoehe) * 100;
+            return { left, top };
+        }
+        
+        // Funktion zum Erstellen der Sternpunkte
+        function sterneErstellen() {
+            // Alte Sterne entfernen (außer tooltip)
+            const alteSterne = container.querySelectorAll('.stern');
+            alteSterne.forEach(s => s.remove());
+            
+            sterneDaten.forEach(stern => {
+                const button = document.createElement('button');
+                button.className = 'stern';
+                button.setAttribute('data-name', stern.name);
+                button.setAttribute('data-temp', stern.temp);
+                button.setAttribute('data-info', stern.info);
+                button.setAttribute('data-x', stern.x);
+                button.setAttribute('data-y', stern.y);
+                button.setAttribute('title', stern.name);
+                button.setAttribute('aria-label', stern.name);
+                
+                // Prozentwerte dynamisch berechnen
+                const position = berechneProzent(stern.x, stern.y);
+                button.style.left = position.left + '%';
+                button.style.top = position.top + '%';
+                
+                button.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    
+                    const name = this.getAttribute('data-name');
+                    const temp = this.getAttribute('data-temp');
+                    const info = this.getAttribute('data-info');
+                    
+                    tooltip.innerHTML = `<strong>${name}</strong><br>Temperatur: ${temp}<br><em>${info}</em>`;
+                    tooltip.style.display = 'block';
+                    
+                    const rect = this.getBoundingClientRect();
+                    const containerRect = container.getBoundingClientRect();
+                    
+                    tooltip.style.left = (rect.left - containerRect.left + 15) + 'px';
+                    tooltip.style.top = (rect.top - containerRect.top - 50) + 'px';
+                    
+                    // Tooltip nach 3 Sekunden ausblenden
+                    setTimeout(() => {
+                        tooltip.style.display = 'none';
+                    }, 3000);
+                });
+                
+                button.addEventListener('mouseenter', function() {
+                    this.style.backgroundColor = 'rgba(255, 215, 0, 0.3)';
+                    this.style.boxShadow = '0 0 15px rgba(255, 215, 0, 0.5)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.backgroundColor = 'transparent';
+                    this.style.boxShadow = 'none';
+                });
+                
+                container.appendChild(button);
+            });
+        }
+        
+        // Bildgröße ermitteln und Sterne erstellen
+        function bildLadenUndSterneErstellen() {
+            // Natürliche Bildgröße ermitteln
+            bildBreite = img.naturalWidth;
+            bildHoehe = img.naturalHeight;
+            
+            // Sterne erstellen
+            sterneErstellen();
+        }
+        
+        // Sterne beim Laden des Bildes erstellen
+        img.addEventListener('load', bildLadenUndSterneErstellen);
+        
+        // Bei Fenstergrößenänderung neu positionieren
+        window.addEventListener('resize', sterneErstellen);
+        
+        // Initial erstellen, wenn Bild bereits geladen ist
+        if (img.complete) {
+            bildLadenUndSterneErstellen();
+        }
+        
+        // Tooltip schließen beim Klicken elsewhere
+        document.addEventListener('click', function(e) {
+            if (!e.target.classList.contains('stern')) {
+                tooltip.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

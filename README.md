@@ -15,3 +15,7 @@
 
 [Animation Satellit um Zentralkörper](https://wi-jo.github.io/material/ph13/A2_BewegungHimmelskoerper.html)
 
+### A13.3 Sonne
+[Animation Temperaturen von Sternen raten](https://wi-jo.github.io/material/ph13/A3_Temperaturen-raten.html)
+
+[Wiensches Verschiebungsgesetz](https://wi-jo.github.io/material/ph13/A3_WienschesVerschiebungsgesetz.html)
